@@ -7,11 +7,13 @@
     <key>CFBundleExecutable</key><string>F75</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
-    <key>CFBundleVersion</key><string>1</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
+    <key>CFBundleVersion</key><string>2</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
+    <key>NSAudioCaptureUsageDescription</key>
+    <string>Music lighting uses live system sound levels to animate the keys. F75 does not save audio.</string>
     <key>NSInputMonitoringUsageDescription</key>
-    <string>F75 reads the battery reply from your 2.4 GHz receiver. It doesn’t record keystrokes.</string>
+    <string>F75 uses the vendor interface for battery, lighting and keyboard settings. It doesn’t record keystrokes.</string>
 </dict>
 </plist>

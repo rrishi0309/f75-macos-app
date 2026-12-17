@@ -2,6 +2,8 @@ import Foundation
 import IOKit.hid
 
 enum Receiver {
+    // Do not interleave a battery query with a batch of lighting packets.
+    static let transaction = NSLock()
     static let query: [UInt8] = [0x13, 0x4a] + Array(repeating: 0, count: 17) + [0x5d]
 
     static func parse(_ packet: [UInt8]) -> Reading? {
@@ -19,6 +21,8 @@ enum Receiver {
     // A short-lived, shared connection to the vendor collection only. All callbacks
     // run on this worker's run loop, which is unscheduled before freeing the buffer.
     static func read() -> Reading {
+        transaction.lock()
+        defer { transaction.unlock() }
         let manager = IOHIDManagerCreate(nil, 0)
         let match: [String: Any] = [
             "Transport": "USB", "VendorID": 0x3554, "ProductID": 0xfa09,

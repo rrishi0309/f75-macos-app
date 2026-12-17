@@ -19,12 +19,17 @@ enum F75App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let studio = Studio()
     private let monitor = Monitor()
     private let popover = NSPopover()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let host = NSHostingController(rootView: Panel(monitor: monitor))
+        let host = NSHostingController(rootView: Panel(monitor: monitor, lighting: studio.lighting) { [weak self] in
+            guard let self else { return }
+            self.popover.performClose(nil)
+            self.studio.show(self.monitor)
+        })
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
         popover.behavior = .transient
@@ -34,6 +39,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         monitor.onChange = { [weak self] in self?.update() }
         update()
         monitor.start()
+        studio.run()
+        if CommandLine.arguments.contains("--controls") { studio.show(monitor) }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        studio.show(monitor)
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        studio.lighting.stop()
     }
 
     private func update() {
@@ -41,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let reading = monitor.reading
         let symbol: String
         switch reading {
-        case .pluggedIn: symbol = "powerplug.fill"
+        case .wired, .pluggedIn: symbol = "powerplug.fill"
         case .permission, .busy, .multiple: symbol = "exclamationmark.triangle"
         case .level(let value, _) where value <= 20: symbol = "battery.25"
         default: symbol = "keyboard"

@@ -5,8 +5,8 @@
 <h1 align="center">F75 for macOS</h1>
 
 <p align="center">
-  Check your EPOMAKER × AULA F75 battery from the Mac menu bar.<br>
-  Works with Bluetooth and the 2.4 GHz USB receiver.
+  Battery, live RGB, text macros, and sleep controls for the EPOMAKER × AULA F75.<br>
+  Built in Swift and SwiftUI for macOS 13 and later.
 </p>
 
 <p align="center">
@@ -17,21 +17,54 @@
 </p>
 
 <p align="center">
+  <img src="assets/lighting.png" width="929" alt="Live preview of the rainbow wheel and lighting controls"><br><br>
   <img src="assets/receiver.png" width="344" alt="Light appearance with 100% battery over the 2.4 GHz receiver">
   <img src="assets/bluetooth.png" width="344" alt="Dark appearance with a sample 15% low battery reading on Bluetooth">
 </p>
 
-F75 is a small, unofficial SwiftUI app for macOS 13 Ventura and later. Click the keyboard icon to see the connection, battery level, and time of the last check. The examples above show the regular and low-battery displays.
+Click the keyboard icon in the menu bar to check your battery. Select **Keyboard controls** to preview a scene, paint individual keys, set a sleep timer, or create a shortcut. The screenshots show sample levels in light and dark mode.
 
 ## Install
 
-1. Download the **Apple silicon** ZIP from [Releases](https://github.com/rrishi0309/f75-macos-app/releases/latest), unzip it, and move **F75.app** to Applications.
+1. Download the [Apple silicon DMG](https://github.com/rrishi0309/f75-macos-app/releases/latest/download/F75-1.1-arm64.dmg), open it, then drag **F75** into **Applications**. A ZIP and SHA-256 checksums are also available on [Releases](https://github.com/rrishi0309/f75-macos-app/releases/latest).
 2. Open **F75** and look for the keyboard in the menu bar. There is no Dock icon.
 3. For **Bluetooth**, pair your keyboard in System Settings. For **2.4 GHz**, plug in the receiver and switch the keyboard to 2.4 GHz. If prompted, enable **F75** in **System Settings → Privacy & Security → Input Monitoring**, then quit and reopen the app.
 
 The downloadable build is locally signed and has no Apple notarization. If macOS blocks it, you can [build from source](#build-from-source). For a download you trust, Apple also explains how to [open an app from an unidentified developer](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac).
 
-## How it works
+**Updating from an older build?** Quit F75 and keep one copy in Applications. If macOS still denies receiver access, remove the old F75 entry with the minus button in Input Monitoring, add the new app with the plus button, then reopen it. A toggle alone can leave the previous signature in place.
+
+## Choose your connection
+
+| Feature | Bluetooth | 2.4 GHz | USB-C wired |
+| --- | :---: | :---: | :---: |
+| Menu bar battery | Yes | Yes | — |
+| Live lighting and music | — | Yes | Yes |
+| Read onboard effect and sleep timer | — | Yes | Yes |
+| Save settings to keyboard memory | — | — | Yes |
+| Local presets and text shortcuts | Yes | Yes | Yes |
+
+### Lighting
+
+Choose **Live lighting**, select an effect, and click **Start live lighting**. Try Wave, Wheel, Spectrum, Breathe or Static. In **Per key**, drag across the keys with a swatch selected. **Music** turns system audio into 16 frequency bands for four visualizations. The preview uses simulated levels until you start.
+
+- The app remembers the scene on this Mac. **Save preset** creates a named copy. Closing the window leaves your lights running. Use **Stop** in the window or menu bar to return control to the keyboard.
+- If the built-in animation covers wireless colors, stop streaming and use **Fn + \** to select a steady backlight. On the tested F75, mode 18 accepted live colors and mode 6 masked them. Check the active mode under **Onboard effects → Read keyboard**. The live Wheel scene approximates the built-in rainbow wheel.
+- The receiver groups similar colors into a limited palette. USB-C sends an individual RGB value for each LED. Key positions can vary by revision. **Pause 3s** briefly releases lighting control for Fn shortcuts.
+
+### Sleep & power
+
+**On this Mac** uses the Mac’s idle time. During live lighting, **Turn off RGB** keeps the LEDs dark until activity resumes by repeatedly sending black frames. This can keep the keyboard awake. **Pause effects** stops streaming so the keyboard can follow its own timeout. The saved effect may reappear first. You can opt into resuming the last scene when F75 opens and opening the app at login.
+
+**Keyboard sleep** sets the backlight timeout that works even after quitting F75. Connect a USB-C data cable, move the switch to wired mode, stop live lighting, then click **Read keyboard**. Choose a delay from one to twenty minutes or Never. Click **Apply sleep timer** and confirm. The same procedure under **Onboard effects** saves lighting. Keep the cable connected during verification.
+
+Before every saved change, F75 checks the model and current settings and saves a 128-byte snapshot in `~/Library/Application Support/F75/Backups`. It reads the settings again to verify the result. This backup contains settings only. There is no firmware recovery function. Some [wireless writes have succeeded](https://github.com/cloudglides/aula-f75-linux/issues/5), but [one F75 reportedly needed reflashing](https://github.com/bakiakyol/aula-f75-hub#supported-hardware), so this app limits persistent writes to USB-C.
+
+### Text macros
+
+Add a shortcut and text under **Text macros**. Insert `{{date}}` or `{{time}}` for values that update when the shortcut runs. Enable **Global shortcuts** when ready. Shortcuts work across keyboards on the Mac. Imported JSON or text files start paused for review. Macros are saved locally in plain text, so keep secrets out of them.
+
+### Battery
 
 F75 checks when you open the menu, when your Mac wakes, when a matching device connects or disconnects, and every two minutes while you use the Mac. Click the refresh arrow for a new reading. The gear lets you hide the menu bar percentage or open F75 at login.
 
@@ -43,16 +76,24 @@ F75 checks when you open the menu, when your Mac wakes, when a matching device c
 
 The standard F75 was checked on an Apple silicon Mac. The receiver returned a valid battery reply and macOS reported a battery level for **AULA-F75 5.0 KB** over Bluetooth. F75 Pro, Max, HE, and other receivers are unverified. The drawing is illustrative.
 
-**Scope** — The app shows a low-battery indicator at 20% or below. It leaves lighting, key assignments, macros, sleep timers, and firmware unchanged.
+The app marks levels at or below 20% as low. On a standard F75 with model byte `CD`, testing confirmed Bluetooth reporting in macOS, direct receiver battery readings, live teal lighting over the receiver, and a wired restore to effect 6 that carried over to wireless. Other layouts, audio capture, macro delivery, and every individual timer value have not all been tested on hardware. Firmware flashing, hardware key remapping, and debounce changes are outside this release.
 
-**Privacy** — No network requests, analytics, battery history, or keystroke logging. Bluetooth uses the existing macOS connection. macOS may require Input Monitoring for the USB receiver because it also exposes keyboard input. F75 opens the vendor interface briefly, sends only a battery query, and ignores other input reports.
+## Permissions and privacy
+
+The app makes no network requests and logs no keystrokes. Bluetooth readings use the existing system connection. The following permissions depend on which features you use.
+
+| macOS permission | Why F75 uses it |
+| --- | --- |
+| Input Monitoring | macOS protects the USB receiver and keyboard interfaces. F75 handles vendor replies for the battery, identity, and settings. |
+| Accessibility | Optional global shortcuts use this to type your saved text. |
+| Screen & System Audio Recording | Music uses ScreenCaptureKit to analyze system sound. The app registers only an audio output and saves no recordings. |
 
 ## Troubleshooting
 
 | Symptom | What to try |
 | --- | --- |
 | No reply from keyboard | Tap a key to wake the F75, check the mode switch, and click Refresh. |
-| Receiver access needed | Enable Input Monitoring for the installed copy and reopen it. A new local build may require granting access again. |
+| Receiver access needed | Enable Input Monitoring for the installed copy and reopen it. After an update, remove the old permission entry and add the installed app again. |
 | Waiting for a level | Check the keyboard in macOS Bluetooth settings. Reconnect if the level is missing. |
 | Multiple receivers | Disconnect any second matching receiver and refresh. |
 | Different reading while charging | Unplug the charging cable, wait for the wireless link, and refresh. |
@@ -73,12 +114,16 @@ open build/F75.app
 
 For a single reading in Terminal, run `build/F75.app/Contents/MacOS/F75 --status`. Terminal and the installed app can have different permissions.
 
+To package a release, install [uv](https://docs.astral.sh/uv/) and run `./scripts/package.sh` after the release build. It uses dmgbuild to create the installer, a ZIP, and checksums in `build/`.
+
 ## Contribute
 
 [Pull requests](CONTRIBUTING.md), compatibility reports, and [feature suggestions](https://github.com/rrishi0309/f75-macos-app/issues/new/choose) are welcome. The tests run without a keyboard. See the [contributor guide](CONTRIBUTING.md) for the source map and hardware checklist.
 
 ## Acknowledgments
 
+- [AULA F75 Mac Driver](https://github.com/Itzadetunji/aula-f75-mac-driver) documents live lighting, USB settings, and macro exchange.
+- [AulaSofwareLinux](https://github.com/yhuikzdtguioaert/AulaSofwareLinux) and [aula-f75](https://github.com/RustamSheoran/aula-f75) provide additional protocol references.
 - [AULA Control](https://github.com/FaizAsta/Aula-Control/blob/main/docs/PROTOCOL.md) documents the receiver format and status command.
 - [Device Battery Info](https://github.com/PyFlat/Device-Battery-Info/blob/main/src/DeviceBatteryInfo/Sources/Aula/AulaProtocol.cs) describes charge-state flags and limitations.
 - [F75 Studio](https://github.com/izhax/f75-studio) explores native macOS configuration and keyboard remapping.

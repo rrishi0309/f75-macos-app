@@ -92,7 +92,7 @@ private final class DeviceWatcher {
         IONotificationPortSetDispatchQueue(port, .main)
         for kind in [kIOFirstMatchNotification, kIOTerminatedNotification] {
             var iterator: io_iterator_t = 0
-            let match: [String: Any] = ["IOProviderClass": "IOHIDDevice", "IOPropertyMatch": ["VendorID": 0x3554]]
+            let match: [String: Any] = ["IOProviderClass": "IOHIDDevice", "IOPropertyMatch": [["VendorID": 0x3554], ["VendorID": 0x258a, "ProductID": 0x010c]]]
             let result = IOServiceAddMatchingNotification(port, kind, match as CFDictionary, { context, iterator in
                 DeviceWatcher.drain(iterator)
                 guard let context else { return }

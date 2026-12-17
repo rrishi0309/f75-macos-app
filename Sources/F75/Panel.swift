@@ -3,6 +3,8 @@ import SwiftUI
 
 struct Panel: View {
     @ObservedObject var monitor: Monitor
+    @ObservedObject var lighting: LightingModel
+    var openControls: () -> Void
     @State private var preferences = false
     @Environment(\.colorScheme) private var scheme
 
@@ -30,6 +32,16 @@ struct Panel: View {
                 KeyboardArt()
                     .frame(width: 318, height: 122).padding(.vertical, 16)
                 battery.padding(.horizontal, 22).padding(.bottom, 20)
+                HStack {
+                    Button(action: openControls) {
+                        Label("Keyboard controls", systemImage: "slider.horizontal.3")
+                            .frame(maxWidth: .infinity)
+                    }.controlSize(.large).buttonStyle(.borderedProminent).tint(mint)
+                    if lighting.isRunning {
+                        Button("Pause 3s") { lighting.pauseForFn() }.help("Pause for Fn shortcuts")
+                        Button { lighting.stop() } label: { Image(systemName: "stop.fill") }.help("Stop live lighting")
+                    }
+                }.padding(.horizontal, 22).padding(.bottom, 16)
                 Divider()
                 HStack(spacing: 6) {
                     if monitor.refreshing {

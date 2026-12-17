@@ -33,11 +33,15 @@ Quit any installed copy before launching a development build. App permissions ar
 | [Monitor.swift](Sources/F75/Monitor.swift) | Refresh on a timer, wake, and device changes |
 | [App.swift](Sources/F75/App.swift) | Own the menu bar item and popover |
 | [Panel.swift](Sources/F75/Panel.swift) and [KeyboardArt.swift](Sources/F75/KeyboardArt.swift) | Draw the SwiftUI interface |
+| [Studio.swift](Sources/F75/Studio.swift) and [BoardView.swift](Sources/F75/BoardView.swift) | Manage the control window, idle behavior, and explicit keyboard changes |
+| [LightingHardware.swift](Sources/F75/LightingHardware.swift) | Validate hardware and serialize LED frames and settings transfers |
+| [LightingModel.swift](Sources/F75/LightingModel.swift) and [AudioMeter.swift](Sources/F75/AudioMeter.swift) | Manage live scenes, presets, and audio levels |
+| [MacroStore.swift](Sources/F75/MacroStore.swift) | Register global shortcuts and deliver text |
 | [BatteryTests.swift](Tests/F75Tests/BatteryTests.swift) | Exercise the parsers without hardware |
 
 ## Hardware changes
 
-Keep battery checks read-only. Document the exact model, USB IDs, and source of any new command. A receiver ID can be shared by multiple boards. Do not send exploratory commands to unknown devices, seize a keyboard, or log keystrokes. Discuss new permissions and features that would write to the keyboard in an issue first.
+Keep battery checks read-only. Keep persistent changes behind explicit confirmation over USB-C. Preserve unrelated bytes and verify the new setting on the device. Document the exact model, USB IDs, and source of any new command. A receiver ID can be shared by multiple boards. Do not send exploratory commands to unknown devices, seize a keyboard, or log keystrokes. Discuss new permissions and features that would write to the keyboard in an issue first.
 
 For a manual test, check the active mode, open the popover, and confirm that Refresh works. Try Bluetooth with the dongle still plugged in, then switch back to 2.4 GHz. Check that a removed receiver or an unanswered request clears the percentage on the next refresh. For UI changes, try both light and dark appearances.
 

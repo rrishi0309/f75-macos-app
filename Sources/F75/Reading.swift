@@ -1,18 +1,27 @@
 import Foundation
+import IOKit.hid
 
 enum Connection: String {
     case bluetooth = "Bluetooth"
     case receiver = "2.4 GHz"
+    case usb = "USB-C"
 }
 
 enum Reading: Equatable {
     case level(Int, Connection)
-    case pluggedIn, checking, offline, busy, noReply, permission, multiple, bluetoothUnavailable
+    case pluggedIn, wired, checking, offline, busy, noReply, permission, multiple, bluetoothUnavailable
 
     static func current() -> Reading {
         if BluetoothReader.isConnected() {
             guard let value = BluetoothReader.readLevel() else { return .bluetoothUnavailable }
             return .level(value, .bluetooth)
+        }
+        let manager = IOHIDManagerCreate(nil, 0)
+        let cable: [String: Any] = ["Transport": "USB", "VendorID": 0x258a, "ProductID": 0x010c]
+        IOHIDManagerSetDeviceMatching(manager, cable as CFDictionary)
+        if let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice>,
+           devices.contains(where: { IOHIDDeviceGetProperty($0, "MaxFeatureReportSize" as CFString) as? Int == 520 }) {
+            return .wired
         }
         return Receiver.read()
     }
@@ -20,6 +29,7 @@ enum Reading: Equatable {
     var connection: Connection? {
         switch self {
         case let .level(_, source): return source
+        case .wired: return .usb
         case .pluggedIn: return .receiver
         case .bluetoothUnavailable: return .bluetooth
         default: return nil
@@ -34,6 +44,7 @@ enum Reading: Equatable {
     var title: String {
         switch self {
         case let .level(value, _): return "\(value)%"
+        case .wired: return "Wired mode"
         case .pluggedIn: return "Plugged in"
         case .checking: return "Checking battery…"
         case .offline: return "Keyboard offline"
@@ -48,6 +59,7 @@ enum Reading: Equatable {
     var detail: String {
         switch self {
         case .level: return "Battery"
+        case .wired: return "Use Keyboard controls to save effects and sleep settings. Battery readings resume in wireless mode."
         case .pluggedIn: return "Unplug the charging cable to check the battery level."
         case .checking: return "Looking for your F75 on Bluetooth or 2.4 GHz."
         case .offline: return "Connect via Bluetooth or plug in your 2.4 GHz receiver."

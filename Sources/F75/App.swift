@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 
 @main
 @MainActor
@@ -18,16 +19,20 @@ enum F75App {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private let studio = Studio()
     private let monitor = Monitor()
     private let popover = NSPopover()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let host = NSHostingController(rootView: Panel(monitor: monitor, lighting: studio.lighting) { [weak self] in
+        if Bundle.main.bundleIdentifier != nil {
+            UNUserNotificationCenter.current().delegate = self
+        }
+        let host = NSHostingController(rootView: Panel(monitor: monitor, lighting: studio.lighting) { [weak self] section in
             guard let self else { return }
             self.popover.performClose(nil)
+            self.studio.section = section
             self.studio.show(self.monitor)
         })
         host.sizingOptions = [.preferredContentSize]
@@ -36,6 +41,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(toggle)
         item.button?.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        monitor.onReading = { [weak self] previous, current in
+            self?.studio.readingChanged(from: previous, to: current)
+        }
         monitor.onChange = { [weak self] in self?.update() }
         update()
         monitor.start()
@@ -50,6 +58,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         studio.lighting.stop()
+    }
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .sound])
     }
 
     private func update() {

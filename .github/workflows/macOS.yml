@@ -12,10 +12,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Run battery tests
+      - name: Run Swift tests
         run: swift test
       - name: Build and verify app
         run: ./scripts/build.sh

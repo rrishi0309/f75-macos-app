@@ -1,7 +1,7 @@
 import Foundation
 import IOKit.hid
 
-enum Connection: String {
+enum Connection: String, Codable {
     case bluetooth = "Bluetooth"
     case receiver = "2.4 GHz"
     case usb = "USB-C"
@@ -36,6 +36,13 @@ enum Reading: Equatable {
         }
     }
 
+    var canControlLighting: Bool { connection == .receiver || connection == .usb }
+
+    var transportHint: String? {
+        if connection == .bluetooth { return "Bluetooth supports battery and macros. Switch to 2.4 GHz or USB-C for lighting." }
+        return canControlLighting ? nil : detail
+    }
+
     var percent: Int? {
         if case let .level(value, _) = self { return value }
         return nil
@@ -65,7 +72,7 @@ enum Reading: Equatable {
         case .offline: return "Connect via Bluetooth or plug in your 2.4 GHz receiver."
         case .busy: return "Close other keyboard utilities and refresh, or reconnect the receiver."
         case .noReply: return "Wake the F75 with a key and refresh. Check that the switch is set to 2.4 GHz."
-        case .permission: return "macOS protects the receiver as a keyboard. Allow F75 in Input Monitoring, then reopen the app."
+        case .permission: return "Allow F75 in Input Monitoring. Already on? Remove the old entry, add this app again, then quit and reopen F75."
         case .multiple: return "Leave only the F75 receiver connected and refresh."
         case .bluetoothUnavailable: return "macOS hasn’t reported a battery level yet. Press Fn + B to check it on the keyboard."
         }

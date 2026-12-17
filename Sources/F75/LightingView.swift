@@ -2,6 +2,7 @@ import SwiftUI
 
 struct LightingView: View {
     @ObservedObject var model: LightingModel
+    let reading: Reading
     @State private var saving = false
     @State private var name = ""
     @State private var alternate = false
@@ -11,28 +12,11 @@ struct LightingView: View {
     private var tint: Color { scheme == .dark ? .mint : Color(red: 0.01, green: 0.48, blue: 0.40) }
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 12) {
             HStack {
                 Text("Live lighting").font(.system(size: 23, weight: .bold, design: .rounded))
                 Spacer()
-                Menu("Presets") {
-                    Button("Northern lights") { model.scene = LightScene() }
-                    Button("Rainbow wheel · Effect 6") { model.scene = LightScene(effect: .wheel) }
-                    Button("Sunset") { model.scene = LightScene(primary: 0xffb73e, secondary: 0xf63394) }
-                    Button("Deep sea") { model.scene = LightScene(speed: 0.24, primary: 0x0c416a, secondary: 0x00efff) }
-                    Button("Candlelight") { model.scene = LightScene(effect: .breathe, speed: 0.2, primary: 0xff9343) }
-                    if !model.presets.isEmpty {
-                        Divider()
-                        ForEach(model.presets) { preset in
-                            Button(preset.name) { model.scene = preset.scene }
-                        }
-                        Menu("Delete preset") {
-                            ForEach(model.presets) { preset in
-                                Button(preset.name, role: .destructive) { model.deletePreset(preset.id) }
-                            }
-                        }
-                    }
-                }.fixedSize()
+                PresetMenu(model: model)
                 Button("Save preset…") { name = ""; saving = true }
                     .alert("Save a preset on this Mac", isPresented: $saving) {
                         TextField("Preset name", text: $name)
@@ -79,6 +63,24 @@ struct LightingView: View {
                 }
             }.padding(.horizontal, 6)
             Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                ForEach(LightingPreset.builtIn) { preset in
+                    Button { model.select(preset) } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            LinearGradient(colors: preset.swatches.map(Self.color), startPoint: .leading, endPoint: .trailing)
+                                .frame(height: 9).clipShape(Capsule())
+                            Text(preset.scene.effect == .wheel ? "Rainbow wheel" : preset.name)
+                                .font(.system(size: 11, weight: .medium)).lineLimit(1)
+                        }
+                        .padding(.horizontal, 9).padding(.vertical, 7)
+                        .background(Color.secondary.opacity(0.065), in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(model.scene == preset.scene ? tint : Color.clear))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help("Load " + preset.name)
+                    .accessibilityAddTraits(model.scene == preset.scene ? .isSelected : [])
+                }
+            }
             Divider()
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -86,7 +88,9 @@ struct LightingView: View {
                         Circle().fill(model.isRunning ? tint : Color.secondary).frame(width: 7, height: 7)
                         Text(model.isPaused ? "Paused for Fn shortcuts" : model.status).font(.headline)
                     }
-                    if let error = model.error {
+                    if !model.isRunning, let hint = reading.transportHint {
+                        Text(hint).font(.callout).foregroundStyle(.secondary).lineLimit(3)
+                    } else if let error = model.error {
                         Text(error).foregroundStyle(.red).font(.caption).lineLimit(2).help(error)
                     } else {
                         Text(hint).font(.callout).foregroundStyle(.secondary).lineLimit(2)
@@ -101,10 +105,12 @@ struct LightingView: View {
                 } label: {
                     Label(model.isRunning ? "Stop" : "Start live lighting", systemImage: model.isRunning ? "stop.fill" : "play.fill")
                 }.buttonStyle(.borderedProminent).controlSize(.large)
+                    .disabled(!model.isRunning && !reading.canControlLighting)
             }.frame(minHeight: 42)
         }
         .padding(.horizontal, 24).padding(.vertical, 20)
         .tint(tint)
+        .onDisappear { model.finishStroke() }
     }
 
     private var hint: String {
@@ -130,16 +136,20 @@ struct LightingView: View {
                 }.pickerStyle(.segmented).frame(width: 170)
             }
             if effect == .spectrum || effect == .wheel {
-                LinearGradient(colors: (0...12).map { Self.color(LightScene.rainbow(Double($0) / 12)) },
-                               startPoint: .leading, endPoint: .trailing)
-                    .frame(height: 10).clipShape(Capsule())
+                Label(effect == .wheel ? "Rotate around the center" : "Sweep across the keys",
+                      systemImage: effect == .wheel ? "arrow.triangle.2.circlepath" : "arrow.left.and.right")
+                    .foregroundStyle(.secondary)
             } else if effect != .music || [.horizontal, .pulse].contains(model.scene.music) {
                 palette
             }
             Spacer(minLength: 2)
             if effect == .paint {
-                Button("Fill all") { model.scene.painted = Array(repeating: model.scene.primary, count: LightScene.slots) }
-                Button("Clear") { model.scene.painted = Array(repeating: 0, count: LightScene.slots) }
+                Button { model.undoPaint() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .help("Undo paint").accessibilityLabel("Undo paint").disabled(!model.canUndoPaint)
+                Button { model.redoPaint() } label: { Image(systemName: "arrow.uturn.forward") }
+                    .help("Redo paint").accessibilityLabel("Redo paint").disabled(!model.canRedoPaint)
+                Button("Fill all") { model.fill(model.scene.primary) }
+                Button("Clear") { model.fill(0) }
             }
             if effect == .wave || effect == .spectrum || effect == .wheel {
                 Toggle("Reverse", isOn: $model.scene.reverse)
@@ -178,7 +188,7 @@ struct LightingView: View {
     }
 }
 
-private struct LightingPreview: View {
+struct LightingPreview: View {
     @ObservedObject var model: LightingModel
     @ObservedObject var meter: AudioMeter
     let reduceMotion: Bool
@@ -199,8 +209,57 @@ private struct LightingPreview: View {
             let bands: [Double] = demo ? Self.sample(now) : meter.bands
             let colors = scene.frame(seconds: now, offset: frozen ? 0 : model.phaseOffset, bands: bands)
             KeyboardArt(lights: model.isIdle ? Array(repeating: 0, count: LightScene.slots) : colors,
-                        paint: scene.effect == .paint ? { model.paint($0) } : nil)
+                        paint: scene.effect == .paint ? { model.paint($0) } : nil,
+                        finishStroke: model.finishStroke)
                 .padding(.vertical, 4)
         }
+    }
+}
+
+struct PresetMenu: View {
+    @ObservedObject var model: LightingModel
+    var compact = false
+    @State private var deleting: LightingPreset?
+
+    var body: some View {
+        Menu {
+            if compact {
+                ForEach(LightEffect.allCases, id: \.self) { effect in
+                    Button { model.scene.effect = effect } label: {
+                        Label(effect.rawValue, systemImage: effect == model.scene.effect ? "checkmark" : effect.icon)
+                    }
+                }
+                Divider()
+            }
+            ForEach(LightingPreset.builtIn) { preset in
+                Button(preset.name) { model.select(preset) }
+            }
+            if !model.presets.isEmpty {
+                Divider()
+                ForEach(model.presets) { preset in
+                    Button(preset.name) { model.select(preset) }
+                }
+                if !compact {
+                    Menu("Delete preset…") {
+                        ForEach(model.presets) { preset in
+                            Button(preset.name) { deleting = preset }
+                        }
+                    }
+                }
+            }
+        } label: {
+            if compact {
+                Label(model.scene.effect.rawValue, systemImage: model.scene.effect.icon)
+            } else {
+                Text("Presets")
+            }
+        }
+        .fixedSize()
+        .accessibilityLabel(compact ? "Lighting effect and presets" : "Presets")
+        .alert("Delete this preset?", isPresented: Binding(get: { deleting != nil },
+            set: { if !$0 { deleting = nil } }), presenting: deleting) { preset in
+            Button("Cancel", role: .cancel) {}
+            Button("Delete", role: .destructive) { model.deletePreset(preset.id) }
+        } message: { preset in Text("“\(preset.name)” will be removed from this Mac.") }
     }
 }

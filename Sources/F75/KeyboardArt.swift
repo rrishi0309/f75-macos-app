@@ -4,6 +4,7 @@ import SwiftUI
 struct KeyboardArt: View {
     var lights: [Int] = []
     var paint: ((Int) -> Void)?
+    var finishStroke: () -> Void = {}
 
     struct Key {
         let led: Int
@@ -76,10 +77,10 @@ struct KeyboardArt: View {
                             if let key = Self.keys.first(where: { $0.rect.contains(point) }) {
                                 paint(key.led)
                             }
-                        })
+                        }.onEnded { _ in finishStroke() })
                         .accessibilityChildren {
                             ForEach(Self.keys, id: \.led) { key in
-                                Button("Paint " + (key.label.isEmpty ? "Space" : key.label)) { paint(key.led) }
+                                Button("Paint " + (key.label.isEmpty ? "Space" : key.label)) { paint(key.led); finishStroke() }
                             }
                         }
                 }

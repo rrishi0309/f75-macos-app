@@ -4,6 +4,20 @@ struct LightingPreset: Codable, Identifiable {
     var id = UUID()
     let name: String
     let scene: LightScene
+    var swatches: [Int] {
+        switch scene.effect {
+        case .wheel, .spectrum: return (0...6).map { LightScene.rainbow(Double($0) / 6) }
+        case .breathe: return [LightScene.mix(0, scene.primary, 0.25), scene.primary]
+        default: return [scene.primary, scene.secondary]
+        }
+    }
+    static let builtIn = [
+        LightingPreset(name: "Northern lights", scene: LightScene()),
+        LightingPreset(name: "Rainbow wheel · Effect 6", scene: LightScene(effect: .wheel)),
+        LightingPreset(name: "Sunset", scene: LightScene(primary: 0xffb73e, secondary: 0xf63394)),
+        LightingPreset(name: "Deep sea", scene: LightScene(speed: 0.24, primary: 0x0c416a, secondary: 0x00efff)),
+        LightingPreset(name: "Candlelight", scene: LightScene(effect: .breathe, speed: 0.2, primary: 0xff9343))
+    ]
 }
 
 @MainActor
@@ -17,6 +31,7 @@ final class LightingModel: ObservableObject {
             }
             save(scene, key: "lighting.scene")
             if oldValue.effect != scene.effect {
+                finishStroke()
                 if oldValue.effect == .music { meter.stop() }
                 if scene.effect == .music && isRunning && !isIdle { meter.start() }
             }
@@ -58,8 +73,50 @@ final class LightingModel: ObservableObject {
 
     func deletePreset(_ id: UUID) { presets.removeAll { $0.id == id } }
 
+    private var undoStack: [[Int]] = []
+    private var redoStack: [[Int]] = []
+    private var painting = false
+    var canUndoPaint: Bool { !undoStack.isEmpty }
+    var canRedoPaint: Bool { !redoStack.isEmpty }
+
+    private func rememberPaint() {
+        if undoStack.count == 32 { undoStack.removeFirst() }
+        undoStack.append(scene.painted)
+        redoStack.removeAll()
+    }
+
+    func select(_ preset: LightingPreset) {
+        finishStroke()
+        if scene.painted != preset.scene.painted { rememberPaint() }
+        scene = preset.scene
+    }
+
+    func undoPaint() {
+        finishStroke()
+        guard let prior = undoStack.popLast() else { return }
+        redoStack.append(scene.painted)
+        scene.painted = prior
+    }
+
+    func redoPaint() {
+        finishStroke()
+        guard let next = redoStack.popLast() else { return }
+        undoStack.append(scene.painted)
+        scene.painted = next
+    }
+
+    func fill(_ color: Int) {
+        finishStroke()
+        guard scene.painted.contains(where: { $0 != color }) else { return }
+        rememberPaint()
+        scene.painted = Array(repeating: color, count: LightScene.slots)
+    }
+
+    func finishStroke() { painting = false }
+
     func paint(_ led: Int) {
         guard scene.painted.indices.contains(led), scene.painted[led] != scene.primary else { return }
+        if !painting { rememberPaint(); painting = true }
         scene.painted[led] = scene.primary
     }
 

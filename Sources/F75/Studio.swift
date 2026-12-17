@@ -1,11 +1,13 @@
 import SwiftUI
 import ServiceManagement
+import Combine
 
 enum SectionID: String, CaseIterable {
-    case lighting = "Live lighting", macros = "Text macros", idle = "Sleep & power", onboard = "Onboard effects"
+    case lighting = "Live lighting", battery = "Battery", macros = "Text macros", idle = "Sleep & power", onboard = "Onboard effects"
     var symbol: String {
         switch self {
         case .lighting: return "lightbulb"
+        case .battery: return "battery.75"
         case .macros: return "command"
         case .idle: return "moon.zzz"
         case .onboard: return "keyboard"
@@ -26,8 +28,13 @@ final class Studio: ObservableObject {
         didSet { UserDefaults.standard.set(blackout, forKey: "keepDark"); checkIdle() }
     }
     @Published var resume = UserDefaults.standard.bool(forKey: "resumeLighting") {
-        didSet { UserDefaults.standard.set(resume, forKey: "resumeLighting") }
+        didSet {
+            UserDefaults.standard.set(resume, forKey: "resumeLighting")
+            if !resume { resumePending = false }
+        }
     }
+    private var resumePending = false
+    private var lightingSubscription: AnyCancellable?
     private var timer: Timer?
     private var screenAsleep = false
     private var window: NSWindow?
@@ -39,9 +46,14 @@ final class Studio: ObservableObject {
         }
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.screensDidWakeNotification, object: nil)
         center.addObserver(self, selector: #selector(wake), name: NSWorkspace.didWakeNotification, object: nil)
-        if resume { lighting.start() }
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.checkIdle() }
+        resumePending = resume
+        lightingSubscription = lighting.$isRunning.removeDuplicates().sink { [weak self] running in
+            self?.timer?.invalidate()
+            self?.timer = nil
+            guard running else { return }
+            self?.timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.checkIdle() }
+            }
         }
     }
 
@@ -64,6 +76,17 @@ final class Studio: ObservableObject {
             eventType: CGEventType(rawValue: UInt32.max)!)
         let dim = Self.shouldDim(timeout: timeout, elapsed: elapsed, asleep: screenAsleep)
         lighting.setIdle(dim, keepDark: blackout && !screenAsleep)
+    }
+
+    func readingChanged(from previous: Reading, to current: Reading) {
+        if previous.connection != current.connection {
+            board.invalidate()
+            if lighting.isRunning { lighting.stop() }
+        }
+        if resumePending && current.canControlLighting {
+            resumePending = false
+            lighting.start()
+        }
     }
 
     func show(_ monitor: Monitor) {
@@ -96,7 +119,7 @@ struct StudioView: View {
                     Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("AULA F75").font(.system(size: 17, weight: .bold, design: .rounded))
-                        Text(monitor.reading.connection?.rawValue ?? "Keyboard controls")
+                        Text(monitor.reading.connection?.rawValue ?? "No connection")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }.padding(.bottom, 22)
@@ -122,16 +145,32 @@ struct StudioView: View {
                 }
                 Spacer()
                 if lighting.isRunning {
-                    Button { lighting.stop() } label: { Label("Stop lighting", systemImage: "stop.fill") }
-                        .padding(.leading, 8)
+                    HStack {
+                        Image(systemName: lighting.scene.effect.icon).foregroundStyle(teal)
+                        Text(lighting.isIdle ? "Idle" : lighting.scene.effect.rawValue)
+                        Spacer()
+                        Button { lighting.stop() } label: { Image(systemName: "stop.fill") }
+                            .accessibilityLabel("Stop lighting").help("Stop lighting")
+                    }.padding(.horizontal, 9)
                 }
-                Divider().padding(.vertical, 10)
-                HStack {
-                    Text(monitor.reading.percent != nil ? "Battery  " + monitor.reading.title : monitor.reading.title)
-                        .font(.callout.weight(.medium)).lineLimit(2)
-                    Spacer()
-                    Button { monitor.refresh() } label: { Image(systemName: "arrow.clockwise") }
-                        .buttonStyle(.plain).help("Refresh battery").disabled(monitor.refreshing)
+                Divider().padding(.vertical, 8)
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(monitor.reading.percent != nil ? "Battery" : monitor.reading.title)
+                            .font(.callout.weight(.medium)).lineLimit(2)
+                        Spacer()
+                        if let value = monitor.reading.percent {
+                            Text("\(value)%").monospacedDigit().fontWeight(.semibold)
+                        }
+                        Button { monitor.refresh() } label: { Image(systemName: "arrow.clockwise") }
+                            .buttonStyle(.plain).help("Refresh battery").disabled(monitor.refreshing)
+                    }
+                    if let value = monitor.reading.percent {
+                        ProgressView(value: Double(value), total: 100).tint(value <= 20 ? .orange : teal)
+                    }
+                    if let checked = monitor.checked {
+                        Text("Checked \(checked, style: .time)").font(.caption).foregroundStyle(.secondary)
+                    }
                 }.padding(.horizontal, 8)
             }
             .padding(.horizontal, 12).padding(.vertical, 22).frame(width: 198)
@@ -139,10 +178,11 @@ struct StudioView: View {
             Divider()
             Group {
                 switch studio.section {
-                case .lighting: LightingView(model: lighting)
+                case .lighting: LightingView(model: lighting, reading: monitor.reading)
+                case .battery: BatteryView(monitor: monitor, battery: monitor.battery)
                 case .macros: MacroView(store: studio.macros)
                 case .idle: SleepView(studio: studio, monitor: monitor, board: studio.board, lighting: lighting)
-                case .onboard: BoardView(board: studio.board, lighting: lighting, sleepOnly: false)
+                case .onboard: BoardView(board: studio.board, lighting: lighting, reading: monitor.reading, sleepOnly: false)
                 }
             }.frame(width: 730, height: 600)
         }
@@ -202,7 +242,7 @@ struct SleepView: View {
                 }
                 .toggleStyle(.switch).padding(18)
                 .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
-                BoardView(board: board, lighting: lighting, sleepOnly: true)
+                BoardView(board: board, lighting: lighting, reading: monitor.reading, sleepOnly: true)
             }.padding(24)
         }
         .onAppear { monitor.loginStatus = SMAppService.mainApp.status }

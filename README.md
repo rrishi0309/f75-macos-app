@@ -22,11 +22,11 @@
   <img src="assets/bluetooth.png" width="344" alt="Dark appearance with a sample 15% low battery reading on Bluetooth">
 </p>
 
-Click the keyboard icon in the menu bar to check your battery. Select **Keyboard controls** to preview a scene, paint individual keys, set a sleep timer, or create a shortcut. The screenshots show sample levels in light and dark mode.
+Click the keyboard icon in the menu bar to check your battery. Select **Keyboard controls** to preview a scene, paint individual keys, set a sleep timer, or create a shortcut. Use the chart button next to **Keyboard controls** to open **Battery**. Screenshots use sample readings.
 
 ## Install
 
-1. Download the [Apple silicon DMG](https://github.com/rrishi0309/f75-macos-app/releases/latest/download/F75-1.1-arm64.dmg), open it, then drag **F75** into **Applications**. A ZIP and SHA-256 checksums are also available on [Releases](https://github.com/rrishi0309/f75-macos-app/releases/latest).
+1. Download the [Apple silicon DMG](https://github.com/rrishi0309/f75-macos-app/releases/download/v1.2.0/F75-1.2-arm64.dmg), open it, then drag **F75** into **Applications**. A ZIP and SHA-256 checksums are also available on [Releases](https://github.com/rrishi0309/f75-macos-app/releases/latest).
 2. Open **F75** and look for the keyboard in the menu bar. There is no Dock icon.
 3. For **Bluetooth**, pair your keyboard in System Settings. For **2.4 GHz**, plug in the receiver and switch the keyboard to 2.4 GHz. If prompted, enable **F75** in **System Settings → Privacy & Security → Input Monitoring**, then quit and reopen the app.
 
@@ -38,7 +38,7 @@ The downloadable build is locally signed and has no Apple notarization. If macOS
 
 | Feature | Bluetooth | 2.4 GHz | USB-C wired |
 | --- | :---: | :---: | :---: |
-| Menu bar battery | Yes | Yes | — |
+| Battery level, history and alerts | Yes | Yes | — |
 | Live lighting and music | — | Yes | Yes |
 | Read onboard effect and sleep timer | — | Yes | Yes |
 | Save settings to keyboard memory | — | — | Yes |
@@ -48,6 +48,8 @@ The downloadable build is locally signed and has no Apple notarization. If macOS
 
 Choose **Live lighting**, select an effect, and click **Start live lighting**. Try Wave, Wheel, Spectrum, Breathe or Static. In **Per key**, drag across the keys with a swatch selected. **Music** turns system audio into 16 frequency bands for four visualizations. The preview uses simulated levels until you start.
 
+- Choose one of five color previews to try a built-in preset. Undo and redo work on whole brush strokes, fills and clears in **Per key**.
+- On 2.4 GHz and USB-C, the menu bar lets you choose an effect or preset, start live lighting, change brightness while running, and pause for Fn shortcuts. Switching connections stops live lighting. Start it again when the new connection is ready.
 - The app remembers the scene on this Mac. **Save preset** creates a named copy. Closing the window leaves your lights running. Use **Stop** in the window or menu bar to return control to the keyboard.
 - If the built-in animation covers wireless colors, stop streaming and use **Fn + \** to select a steady backlight. On the tested F75, mode 18 accepted live colors and mode 6 masked them. Check the active mode under **Onboard effects → Read keyboard**. The live Wheel scene approximates the built-in rainbow wheel.
 - The receiver groups similar colors into a limited palette. USB-C sends an individual RGB value for each LED. Key positions can vary by revision. **Pause 3s** briefly releases lighting control for Fn shortcuts.
@@ -66,7 +68,16 @@ Add a shortcut and text under **Text macros**. Insert `{{date}}` or `{{time}}` f
 
 ### Battery
 
-F75 checks when you open the menu, when your Mac wakes, when a matching device connects or disconnects, and every two minutes while you use the Mac. Click the refresh arrow for a new reading. The gear lets you hide the menu bar percentage or open F75 at login.
+F75 checks when you open the menu, when your Mac wakes, when a matching device connects or disconnects, and every two minutes while you use the Mac. Click the refresh arrow for a new reading. If the keyboard stops replying, the menu shows the last successful reading and its age. F75 tries again when activity resumes after an idle period. The gear lets you hide the menu bar percentage or open F75 at login.
+
+Open **Battery** to enable either of these optional features. Both are off by default.
+
+- **Low battery alert** sends a local notification when a reading reaches or falls below your chosen level (10%, 15%, 20%, 25% or 30%). To avoid repeated alerts, the level must rise at least five percentage points above the threshold before F75 warns you again. Keep the app running to receive alerts.
+- **Battery history** shows the last 24 hours or seven days of wireless readings. It stores the time, connection and level on this Mac. The chart separates connections and leaves gaps for breaks of 20 minutes or longer. Turning history off asks you to confirm deletion of saved readings.
+
+<p align="center">
+  <img src="assets/battery.png" width="929" alt="Battery panel with a 24-hour chart, a gap in readings, and a low battery notification setting">
+</p>
 
 | Connection | Battery source | What to expect |
 | --- | --- | --- |
@@ -85,6 +96,7 @@ The app makes no network requests and logs no keystrokes. Bluetooth readings use
 | macOS permission | Why F75 uses it |
 | --- | --- |
 | Input Monitoring | macOS protects the USB receiver and keyboard interfaces. F75 handles vendor replies for the battery, identity, and settings. |
+| Notifications | Optional low battery alerts. F75 asks when you choose an alert level. |
 | Accessibility | Optional global shortcuts use this to type your saved text. |
 | Screen & System Audio Recording | Music uses ScreenCaptureKit to analyze system sound. The app registers only an audio output and saves no recordings. |
 

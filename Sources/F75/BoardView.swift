@@ -12,7 +12,18 @@ final class BoardEditor: ObservableObject {
     @Published private(set) var message = ""
     @Published private(set) var failed = false
 
+    private var generation = 0
+    func invalidate() {
+        generation += 1
+        stored = nil
+        draft = nil
+        wired = false
+        failed = false
+        message = ""
+    }
+
     func read() {
+        let revision = generation
         guard !working else { return }
         working = true
         message = "Reading the keyboard…"
@@ -21,12 +32,13 @@ final class BoardEditor: ObservableObject {
             defer { working = false }
             do {
                 let (current, link) = try await LightingHardware.shared.readSettings()
+                guard revision == generation else { return }
                 wired = link == .usb
                 stored = current
                 draft = current
                 if desiredSleep == nil { desiredSleep = current.sleepSeconds }
-                message = wired ? "USB-C · \(current.modeDescription)" : "2.4 GHz · \(current.modeDescription). Connect USB-C and read again to apply."
-            } catch { fail(error) }
+                message = wired ? "USB-C · \(current.modeDescription)" : "Read over 2.4 GHz. Connect USB-C in wired mode to save changes."
+            } catch { if revision == generation { fail(error) } }
         }
     }
 
@@ -44,6 +56,7 @@ final class BoardEditor: ObservableObject {
     }
 
     func write(_ candidate: BoardSettings) {
+        let revision = generation
         guard !working else { return }
         working = true
         failed = false
@@ -52,10 +65,11 @@ final class BoardEditor: ObservableObject {
             defer { working = false }
             do {
                 let result = try await LightingHardware.shared.apply(candidate)
+                guard revision == generation else { return }
                 stored = result
                 draft = result
                 message = "Saved on the keyboard and verified."
-            } catch { fail(error) }
+            } catch { if revision == generation { fail(error) } }
         }
     }
 
@@ -70,6 +84,7 @@ final class BoardEditor: ObservableObject {
 struct BoardView: View {
     @ObservedObject var board: BoardEditor
     @ObservedObject var lighting: LightingModel
+    let reading: Reading
     let sleepOnly: Bool
     @State private var confirming = false
 
@@ -77,7 +92,7 @@ struct BoardView: View {
         VStack(alignment: .leading, spacing: 16) {
             if !sleepOnly {
                 Text("Onboard effects").font(.system(size: 23, weight: .bold, design: .rounded))
-                Text("Choose the effect your F75 uses even when the app is closed. For wireless streaming, try a steady backlight.")
+                Text("These settings live on the keyboard and stay active when F75 is closed.")
                     .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 13) {
@@ -103,11 +118,18 @@ struct BoardView: View {
                         Text("On keyboard · \(durationLabel(current.sleepSeconds))").foregroundStyle(.secondary)
                     }
                 } else if let value = board.draft {
-                    editor(value).disabled(!board.wired)
+                    if board.wired { editor(value) }
+                    else {
+                        LabeledContent("Active effect", value: value.modeDescription)
+                        LabeledContent("Backlight timeout", value: durationLabel(value.sleepSeconds))
+                        if value.canEditEffect && value.effect != 0 {
+                            LabeledContent("Brightness", value: "\(value.brightness) / 9")
+                        }
+                    }
                 }
                 Divider()
                 HStack {
-                    Button("Read keyboard") { board.read() }
+                    Button("Read keyboard") { board.read() }.disabled(!reading.canControlLighting)
                     if board.working { ProgressView().controlSize(.small) }
                     Spacer()
                     Button(sleepOnly ? "Apply sleep timer…" : "Apply effect…") { confirming = true }
@@ -116,6 +138,9 @@ struct BoardView: View {
                 }
                 if lighting.isRunning {
                     Text("Stop live lighting before reading or saving keyboard settings.").foregroundStyle(.orange)
+                } else if let hint = reading.transportHint {
+                    Text(hint).foregroundStyle(.secondary)
+                    ConnectionActions(reading: reading)
                 } else if !board.message.isEmpty {
                     Text(board.message).foregroundStyle(board.failed ? Color.orange : .secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -140,8 +165,8 @@ struct BoardView: View {
             }
         }
         .padding(sleepOnly ? 0 : 24)
-        .onAppear {
-            if board.stored == nil && !lighting.isRunning { board.read() }
+        .task(id: lighting.isRunning ? nil : reading.connection) {
+            refreshIfNeeded()
         }
         .alert("Save to the F75?", isPresented: $confirming) {
             Button("Cancel", role: .cancel) {}
@@ -153,6 +178,10 @@ struct BoardView: View {
         } message: {
             Text("This changes the keyboard’s built-in \(sleepOnly ? "sleep timer" : "lighting"). Keep the USB cable connected until verification finishes. Other unsaved onboard edits will reset.")
         }
+    }
+
+    private func refreshIfNeeded() {
+        if board.stored == nil && !lighting.isRunning && reading.canControlLighting { board.read() }
     }
 
     private func field(_ key: WritableKeyPath<BoardSettings, Int>, _ fallback: Int) -> Binding<Int> {

@@ -31,6 +31,7 @@ Quit any installed copy before launching a development build. App permissions ar
 | [Receiver.swift](Sources/F75/Receiver.swift) | Query the vendor HID interface and validate its response |
 | [Reading.swift](Sources/F75/Reading.swift) | Select the transport and describe each app state |
 | [Monitor.swift](Sources/F75/Monitor.swift) | Refresh on a timer, wake, and device changes |
+| [Battery.swift](Sources/F75/Battery.swift) and [BatteryView.swift](Sources/F75/BatteryView.swift) | Manage optional history, the battery chart, and low battery notifications |
 | [App.swift](Sources/F75/App.swift) | Own the menu bar item and popover |
 | [Panel.swift](Sources/F75/Panel.swift) and [KeyboardArt.swift](Sources/F75/KeyboardArt.swift) | Draw the SwiftUI interface |
 | [Studio.swift](Sources/F75/Studio.swift) and [BoardView.swift](Sources/F75/BoardView.swift) | Manage the control window, idle behavior, and explicit keyboard changes |
@@ -38,11 +39,12 @@ Quit any installed copy before launching a development build. App permissions ar
 | [LightingModel.swift](Sources/F75/LightingModel.swift) and [AudioMeter.swift](Sources/F75/AudioMeter.swift) | Manage live scenes, presets, and audio levels |
 | [MacroStore.swift](Sources/F75/MacroStore.swift) | Register global shortcuts and deliver text |
 | [BatteryTests.swift](Tests/F75Tests/BatteryTests.swift) | Exercise the parsers without hardware |
+| [ImprovementsTests.swift](Tests/F75Tests/ImprovementsTests.swift) | Test history retention, alerts, connection support and paint undo |
 
 ## Hardware changes
 
 Keep battery checks read-only. Keep persistent changes behind explicit confirmation over USB-C. Preserve unrelated bytes and verify the new setting on the device. Document the exact model, USB IDs, and source of any new command. A receiver ID can be shared by multiple boards. Do not send exploratory commands to unknown devices, seize a keyboard, or log keystrokes. Discuss new permissions and features that would write to the keyboard in an issue first.
 
-For a manual test, check the active mode, open the popover, and confirm that Refresh works. Try Bluetooth with the dongle still plugged in, then switch back to 2.4 GHz. Check that a removed receiver or an unanswered request clears the percentage on the next refresh. For UI changes, try both light and dark appearances.
+For a manual test, check the active mode, open the popover, and confirm that Refresh works. Try Bluetooth with the dongle still plugged in, then switch back to 2.4 GHz. Check that a removed receiver or an unanswered request clears the live percentage on the next refresh. Confirm that the previous level is labeled **Last reading**. Enable history, relaunch, then disable history and verify that saved samples are cleared. For UI changes, try both light and dark appearances.
 
 Contributions are accepted under the project's [MIT license](LICENSE).

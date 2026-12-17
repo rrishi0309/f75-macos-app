@@ -1,0 +1,68 @@
+import SwiftUI
+
+@main
+@MainActor
+enum F75App {
+    static func main() {
+        if CommandLine.arguments.contains("--status") {
+            let reading = Reading.current()
+            print("AULA F75 · \(reading.connection?.rawValue ?? reading.detail) · \(reading.title)")
+            return
+        }
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let monitor = Monitor()
+    private let popover = NSPopover()
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let host = NSHostingController(rootView: Panel(monitor: monitor))
+        host.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = host
+        popover.behavior = .transient
+        item.button?.target = self
+        item.button?.action = #selector(toggle)
+        item.button?.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+        monitor.onChange = { [weak self] in self?.update() }
+        update()
+        monitor.start()
+    }
+
+    private func update() {
+        guard let button = item.button else { return }
+        let reading = monitor.reading
+        let symbol: String
+        switch reading {
+        case .pluggedIn: symbol = "powerplug.fill"
+        case .permission, .busy, .multiple: symbol = "exclamationmark.triangle"
+        case .level(let value, _) where value <= 20: symbol = "battery.25"
+        default: symbol = "keyboard"
+        }
+        let title = monitor.showPercent && reading.percent != nil ? " \(reading.title)" : ""
+        button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "F75")
+        button.title = title
+        button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
+        let summary = ["AULA F75", reading.connection?.rawValue, reading.title].compactMap { $0 }.joined(separator: " · ")
+        button.toolTip = summary
+        button.setAccessibilityLabel(summary)
+    }
+
+    @objc private func toggle() {
+        guard let button = item.button else { return }
+        if popover.isShown {
+            popover.performClose(nil)
+        } else {
+            monitor.refresh()
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
+        }
+    }
+}

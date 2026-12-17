@@ -1,0 +1,21 @@
+name: macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run battery tests
+        run: swift test
+      - name: Build and verify app
+        run: ./scripts/build.sh

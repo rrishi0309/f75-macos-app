@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="base" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop stop-color="#465970"/><stop offset="1" stop-color="#121e2d"/>
+    </linearGradient>
+    <linearGradient id="key" x1="0%" y1="0%" x2="15%" y2="100%">
+      <stop stop-color="#b1fff0"/><stop offset="1" stop-color="#35d6b4"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop stop-color="#15ad9a"/><stop offset=".2" stop-color="#15806e"/>
+      <stop offset=".8" stop-color="#116b61"/><stop offset="1" stop-color="#25a59b"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="112" width="824" height="824" rx="192" fill="#172337" opacity=".2"/>
+  <rect x="100" y="100" width="824" height="824" rx="192" fill="url(#base)"/>
+  <rect x="210" y="226" width="604" height="604" rx="126" fill="#0d1e2b"/>
+  <rect x="226" y="212" width="572" height="588" rx="110" fill="url(#rim)"/>
+  <rect x="252" y="202" width="520" height="504" rx="96" fill="url(#key)" stroke="#9fffea" stroke-width="8"/>
+  <path d="M562 278 Q564 257 545 275 L369 468 Q354 486 380 486 H481 L451 626 Q448 650 469 631 L655 436 Q671 416 645 416 H536Z" fill="#132c3c"/>
+</svg>
